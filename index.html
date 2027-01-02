@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mailputzer">
+<meta name="theme-color" content="#1f4e79">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Mailputzer</title>
+<style>
+  :root {
+    --blau: #1f4e79; --blau-hell: #e8f0f8; --rot: #c0392b; --rot-hell: #fdecea;
+    --gelb: #b7791f; --gelb-hell: #fff6e0; --gruen: #2e8b57; --gruen-hell: #e7f5ec;
+    --text: #1d2733; --grau: #6b7785; --linie: #e3e8ee; --flaeche: #f4f6f9; --karte: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --blau-hell: #1c2a38; --rot-hell: #3a1f1c; --gelb-hell: #3a301a; --gruen-hell: #1b3326;
+      --text: #e9eef4; --grau: #9aa7b4; --linie: #2b3642; --flaeche: #11171d; --karte: #1a222b;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--flaeche); color: var(--text); }
+  button { font: inherit; cursor: pointer; }
+  .versteckt { display: none !important; }
+
+  /* Anmeldung */
+  #anmeldung { min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+               padding: 32px 24px; max-width: 420px; margin: 0 auto; }
+  #anmeldung img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 16px; }
+  #anmeldung h1 { margin: 0 0 4px; font-size: 28px; }
+  #anmeldung p { color: var(--grau); margin: 0 0 24px; }
+  #anmeldung input[type=password] { width: 100%; font-size: 18px; padding: 14px; border-radius: 12px;
+               border: 1px solid var(--linie); background: var(--karte); color: var(--text); }
+  label.merken { display: flex; gap: 8px; align-items: center; margin: 14px 0 20px; color: var(--grau); }
+  .knopf { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--blau);
+           color: #fff; font-weight: 600; font-size: 17px; }
+  .knopf:disabled { opacity: .6; }
+  .fehler { color: var(--rot); margin-top: 12px; min-height: 1.4em; }
+
+  /* Kopf mit Gesamtsumme */
+  header { background: var(--blau); color: #fff; padding: calc(env(safe-area-inset-top) + 18px) 20px 22px;
+           border-radius: 0 0 22px 22px; }
+  .kopfzeile { display: flex; justify-content: space-between; align-items: center; font-size: 14px; opacity: .9; }
+  .kopfzeile button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 20px;
+                      padding: 6px 12px; font-size: 14px; }
+  .summe-titel { margin-top: 14px; font-size: 15px; opacity: .85; }
+  .summe { font-size: 40px; font-weight: 700; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  .summe-info { font-size: 14px; opacity: .85; }
+  .warnungen { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .pille { background: rgba(255,255,255,.18); border-radius: 20px; padding: 4px 10px; font-size: 13px; }
+
+  main { padding: 12px 14px calc(env(safe-area-inset-bottom) + 40px); max-width: 640px; margin: 0 auto; }
+  .filter { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 4px; }
+  .filter button { border: 1px solid var(--linie); background: var(--karte); color: var(--text);
+                   border-radius: 20px; padding: 6px 14px; white-space: nowrap; font-size: 14px; }
+  .filter button.aktiv { background: var(--blau); border-color: var(--blau); color: #fff; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--grau);
+       margin: 22px 6px 8px; }
+
+  .karte { background: var(--karte); border-radius: 14px; margin-bottom: 10px; overflow: hidden;
+           border: 1px solid var(--linie); }
+  .karte.ueberfaellig { border-left: 5px solid var(--rot); }
+  .karte.bald { border-left: 5px solid var(--gelb); }
+  .karte.erledigt { opacity: .75; }
+  .zeile { display: flex; align-items: center; gap: 12px; padding: 14px; width: 100%; text-align: left;
+           background: none; border: 0; color: inherit; }
+  .zeile .links { flex: 1; min-width: 0; }
+  .name { font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .unter { font-size: 14px; color: var(--grau); margin-top: 2px; }
+  .betreffzeile { font-size: 14px; color: var(--text); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mail-oeffnen { display: block; text-align: center; padding: 12px; margin: 0 0 10px; border-radius: 12px;
+    background: #e8f0fe; color: #1a56c4; font-weight: 600; text-decoration: none; font-size: 16px; }
+  .schreiben-link { color: #1a56c4; text-decoration: none; font-weight: 600; }
+  .unter.rot { color: var(--rot); font-weight: 600; }
+  .unter.gelb { color: var(--gelb); font-weight: 600; }
+  .betrag { font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .marke { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 1px 6px;
+           margin-left: 6px; vertical-align: 2px; }
+  .marke.mahnung { background: var(--rot-hell); color: var(--rot); }
+  .marke.wartet { background: var(--blau-hell); color: var(--blau); }
+  .details { padding: 0 14px 14px; font-size: 14px; color: var(--grau); }
+  .details dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 12px; }
+  .details dt { color: var(--grau); }
+  .details dd { margin: 0; color: var(--text); }
+  .details ul { margin: 0 0 12px; padding-left: 18px; }
+  .aktion { width: 100%; padding: 12px; border-radius: 10px; border: 0; font-weight: 600; font-size: 16px; }
+  .aktion.bezahlen { background: var(--gruen); color: #fff; }
+  .aktion.zurueck { background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); }
+  .leer { text-align: center; color: var(--grau); padding: 24px; }
+  .fuss { text-align: center; color: var(--grau); font-size: 13px; margin-top: 28px; }
+  .fuss button { background: none; border: 0; color: var(--blau); text-decoration: underline; font-size: 13px; }
+  #meldung { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px);
+             transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px;
+             border-radius: 12px; font-size: 15px; max-width: 90%; opacity: 0; transition: opacity .25s;
+             pointer-events: none; }
+  #meldung.zeigen { opacity: .95; }
+</style>
+</head>
+<body>
+
+<section id="anmeldung">
+  <img src="icon-180.png" alt="">
+  <h1>Mailputzer</h1>
+  <p>Deine Rechnungen auf einen Blick. Bitte gib dein Web-App-Passwort ein.</p>
+  <form id="formular">
+    <input type="password" id="passwort" placeholder="Passwort" autocomplete="current-password" required>
+    <label class="merken"><input type="checkbox" id="merken" checked> Auf diesem Gerät angemeldet bleiben</label>
+    <button class="knopf" id="anmelden">Öffnen</button>
+    <div class="fehler" id="anmeldefehler"></div>
+  </form>
+</section>
+
+<section id="app" class="versteckt">
+  <header>
+    <div class="kopfzeile">
+      <span id="stand">–</span>
+      <button id="aktualisieren">↻ Aktualisieren</button>
+    </div>
+    <div class="summe-titel">Offene Rechnungen gesamt</div>
+    <div class="summe" id="summe">–</div>
+    <div class="summe-info" id="summe-info"></div>
+    <div class="warnungen" id="warnungen"></div>
+  </header>
+  <main>
+    <div class="filter" id="filter"></div>
+    <div id="listen"></div>
+    <div class="fuss">
+      <div id="fuss-info"></div>
+      <button id="aufraeumen">Postfach jetzt aufräumen</button> ·
+      <button id="abmelden">Abmelden</button>
+    </div>
+  </main>
+</section>
+
+<div id="meldung"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SPEICHER = { pw: "mp-passwort", daten: "mp-daten", wartet: "mp-wartet", filter: "mp-filter" };
+let daten = null;          // entschlüsselte Daten
+let offeneKarte = null;    // aufgeklappter Posten
+let filter = localStorage.getItem(SPEICHER.filter) || "alle";
+
+// ---------- Hilfen ----------
+const euro = (x) => x == null ? "–" :
+  Number(x).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const datumText = (iso) => iso ? new Date(iso + "T12:00:00").toLocaleDateString("de-DE",
+  { day: "2-digit", month: "2-digit", year: "numeric" }) : "–";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function heute() { const d = new Date(); d.setHours(12, 0, 0, 0); return d; }
+function tageBis(iso) {
+  if (!iso) return null;
+  return Math.round((new Date(iso + "T12:00:00") - heute()) / 86400000);
+}
+function meldung(text) {
+  const m = $("meldung"); m.textContent = text; m.classList.add("zeigen");
+  clearTimeout(meldung.t); meldung.t = setTimeout(() => m.classList.remove("zeigen"), 3200);
+}
+
+// ---------- Verschlüsselung (passt zu mailputzer/webapp.py) ----------
+async function dateiname(pw) {
+  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256",
+    salt: new TextEncoder().encode("mailputzer-datei"), iterations: 310000 }, basis, 128);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("") + ".json";
+}
+async function entschluesseln(paket, pw) {
+  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const schluessel = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: b64(paket.salz), iterations: paket.iter },
+    basis, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const klar = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(paket.iv) }, schluessel, b64(paket.daten));
+  return JSON.parse(new TextDecoder().decode(klar));
+}
+
+// ---------- Laden ----------
+async function laden(pw, { still = false } = {}) {
+  let paket = null;
+  try {
+    const antwort = await fetch("daten/" + await dateiname(pw) + "?t=" + Date.now(), { cache: "no-store" });
+    if (antwort.status === 404) throw new Error("falsch");
+    if (!antwort.ok) throw new Error("netz");
+    paket = await antwort.json();
+    localStorage.setItem(SPEICHER.daten, JSON.stringify(paket));
+  } catch (e) {
+    // Beim Neustart der App: Datei kurz nicht da (wird gerade aktualisiert) -> letzten Stand zeigen
+    if (e.message === "falsch" && !still) throw e;
+    const gespeichert = localStorage.getItem(SPEICHER.daten);
+    if (!gespeichert) throw new Error("netz");
+    paket = JSON.parse(gespeichert);
+    if (!still) meldung("Offline – zeige den zuletzt geladenen Stand.");
+  }
+  daten = await entschluesseln(paket, pw);
+  wartendeAufraeumen();
+  zeichnen();
+}
+
+// ---------- Bezahlt markieren ----------
+function wartende() { try { return JSON.parse(localStorage.getItem(SPEICHER.wartet)) || {}; } catch { return {}; } }
+function wartendeSpeichern(w) { localStorage.setItem(SPEICHER.wartet, JSON.stringify(w)); }
+const schluessel = (p) => p.konto + "|" + p.ids.slice().sort()[0];
+
+// Sobald die Daten den neuen Zustand zeigen, wird die lokale Markierung überflüssig
+function wartendeAufraeumen() {
+  const w = wartende();
+  for (const p of daten.posten) {
+    const k = schluessel(p);
+    if (k in w && (w[k].bezahlt === p.bezahlt || Date.now() - w[k].zeit > 3 * 86400000)) delete w[k];
+  }
+  wartendeSpeichern(w);
+}
+function istBezahlt(p) { const w = wartende()[schluessel(p)]; return w ? w.bezahlt : p.bezahlt; }
+
+async function workflowStarten(aktion) {
+  const a = daten.aktion;
+  if (!a) return false;
+  const antwort = await fetch(`https://api.github.com/repos/${a.repo}/actions/workflows/${a.workflow}/dispatches`, {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + a.token, "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28" },
+    body: JSON.stringify({ ref: a.ref || "main", inputs: aktion ? { aktion: JSON.stringify(aktion) } : {} }),
+  });
+  if (!antwort.ok) throw new Error("GitHub antwortet mit " + antwort.status);
+  return true;
+}
+
+async function bezahltSetzen(p, bezahlt) {
+  const w = wartende();
+  w[schluessel(p)] = { bezahlt, zeit: Date.now() };
+  wartendeSpeichern(w);
+  offeneKarte = null;
+  zeichnen();
+  if (!daten.aktion) {
+    meldung(bezahlt ? "Hier gemerkt. Bitte die Mail noch in Outlook nach „Rechnungen/Bezahlt“ ziehen."
+                    : "Hier zurückgesetzt.");
+    return;
+  }
+  try {
+    await workflowStarten({ [bezahlt ? "bezahlt" : "offen"]: [{ konto: p.konto, ids: p.ids }] });
+    meldung(bezahlt ? "Als bezahlt markiert ✓ Das Postfach folgt in etwa einer Minute."
+                    : "Wieder als offen markiert.");
+  } catch (e) {
+    meldung("Im Postfach konnte es nicht gespeichert werden (" + e.message + "). Hier ist es gemerkt.");
+  }
+}
+
+// ---------- Anzeige ----------
+function sichtbarePosten() {
+  return daten.posten.filter((p) => filter === "alle" || p.konto === filter);
+}
+
+function zeichnen() {
+  const posten = sichtbarePosten();
+  const offen = posten.filter((p) => !istBezahlt(p));
+  const summe = offen.reduce((s, p) => s + (p.betrag ? Number(p.betrag) : 0), 0);
+  const ohne = offen.filter((p) => p.betrag == null).length;
+  const ueberfaellig = offen.filter((p) => (tageBis(p.frist) ?? 1) < 0);
+  const bald = offen.filter((p) => { const t = tageBis(p.frist); return t != null && t >= 0 && t <= 7; });
+
+  $("summe").textContent = euro(summe);
+  $("summe-info").textContent = (offen.length === 1 ? "1 offene Rechnung" : `${offen.length} offene Rechnungen`)
+    + (ohne ? ` · bei ${ohne} kein Betrag erkannt` : "");
+  $("warnungen").innerHTML =
+    (ueberfaellig.length ? `<span class="pille">⚠️ ${ueberfaellig.length} überfällig</span>` : "") +
+    (bald.length ? `<span class="pille">⏰ ${bald.length} in den nächsten 7 Tagen</span>` : "");
+  const stand = new Date(daten.stand);
+  $("stand").textContent = "Stand " + stand.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })
+    + ", " + stand.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+
+  // Filter nur, wenn es mehrere Konten gibt
+  const konten = daten.konten || [];
+  $("filter").innerHTML = konten.length < 2 ? "" :
+    [["alle", "Alle"], ...konten.map((k) => [k.name, k.name])].map(([w, t]) =>
+      `<button data-filter="${esc(w)}" class="${filter === w ? "aktiv" : ""}">${esc(t)}</button>`).join("");
+
+  const gruppen = [
+    ["Überfällig", ueberfaellig],
+    ["Bald fällig", bald],
+    ["Später fällig", offen.filter((p) => !ueberfaellig.includes(p) && !bald.includes(p))],
+    ["Bezahlt", posten.filter(istBezahlt).sort((a, b) => (b.datum || "").localeCompare(a.datum || "")).slice(0, 40)],
+  ];
+  let html = "";
+  for (const [titel, liste] of gruppen) {
+    if (!liste.length) continue;
+    if (titel !== "Bezahlt") liste.sort((a, b) => (a.frist || "9999").localeCompare(b.frist || "9999"));
+    html += `<h2>${titel}</h2>` + liste.map(karte).join("");
+  }
+  if (!offen.length) html = `<div class="leer">🎉 Keine offenen Rechnungen</div>` + html;
+  $("listen").innerHTML = html;
+  $("fuss-info").textContent = konten.map((k) => k.adresse).join(", ");
+}
+
+function karte(p) {
+  const bezahlt = istBezahlt(p);
+  const wartet = (schluessel(p) in wartende());
+  const t = tageBis(p.frist);
+  let klasse = "", unter = "", farbe = "";
+  if (bezahlt) { klasse = "erledigt"; unter = "Bezahlt"; }
+  else if (t == null) { unter = "Frist unbekannt"; }
+  else if (t < 0) { klasse = "ueberfaellig"; farbe = "rot"; unter = `Seit ${-t} ${-t === 1 ? "Tag" : "Tagen"} überfällig`; }
+  else if (t === 0) { klasse = "bald"; farbe = "rot"; unter = "Heute fällig"; }
+  else if (t === 1) { klasse = "bald"; farbe = "gelb"; unter = "Morgen fällig"; }
+  else if (t <= 7) { klasse = "bald"; farbe = "gelb"; unter = `Fällig in ${t} Tagen`; }
+  else { unter = `Fällig am ${datumText(p.frist)}`; }
+  if (!bezahlt && p.frist_geschaetzt && t != null) unter += " (geschätzt)";
+  const k = schluessel(p);
+  const auf = offeneKarte === k;
+  const konten = daten.konten || [];
+  const vonName = (v) => { const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>/.exec(v || ""); return m ? (m[1] || m[2]) : (v || ""); };
+  const titelName = (p.absender === "Unbekannt" && p.von) ? vonName(p.von) : p.absender;
+  return `<div class="karte ${klasse}">
+    <button class="zeile" data-karte="${esc(k)}">
+      <div class="links">
+        <div class="name">${esc(titelName)}${p.gemahnt && !bezahlt ? '<span class="marke mahnung">Mahnung</span>' : ""}${wartet ? '<span class="marke wartet">wird gespeichert</span>' : ""}</div>
+        <div class="betreffzeile">${esc(p.betreff)}</div>
+        <div class="unter ${farbe}">${unter}</div>
+      </div>
+      <div class="betrag">${euro(p.betrag)}</div>
+    </button>
+    ${auf ? `<div class="details">
+      ${/^https:\/\//.test(p.link || "") ? `<a class="mail-oeffnen" href="${esc(p.link)}" target="_blank" rel="noopener">📧 Mail öffnen</a>` : ""}
+      <dl>
+        ${p.von ? `<dt>Von</dt><dd>${esc(p.von)}</dd>` : ""}
+        <dt>Betreff</dt><dd>${esc(p.betreff)}</dd>
+        ${p.nummer ? `<dt>Rechnungs-Nr.</dt><dd>${esc(p.nummer)}</dd>` : ""}
+        <dt>Frist</dt><dd>${datumText(p.frist)}${p.frist_geschaetzt ? " (geschätzt, kein Datum in der Mail)" : ""}</dd>
+        ${p.mahngebuehr ? `<dt>Mahngebühr</dt><dd>${euro(p.mahngebuehr)} (im Betrag enthalten)</dd>` : ""}
+        ${konten.length > 1 ? `<dt>Konto</dt><dd>${esc(p.konto)}</dd>` : ""}
+      </dl>
+      ${p.schreiben.length > 1 ? `<ul>${p.schreiben.map((s) =>
+        `<li>${datumText(s.datum)}: ${s.mahnung ? "Mahnung" : "Rechnung"} ${s.betrag ? "über " + euro(s.betrag) : ""}${/^https:\/\//.test(s.link || "") ? ` – <a class="schreiben-link" href="${esc(s.link)}" target="_blank" rel="noopener">öffnen</a>` : ""}</li>`).join("")}</ul>` : ""}
+      ${bezahlt
+        ? `<button class="aktion zurueck" data-offen="${esc(k)}">Doch nicht bezahlt</button>`
+        : `<button class="aktion bezahlen" data-bezahlt="${esc(k)}">✓ Als bezahlt markieren</button>`}
+    </div>` : ""}
+  </div>`;
+}
+
+// ---------- Bedienung ----------
+document.addEventListener("click", (e) => {
+  const z = e.target.closest("[data-karte]");
+  if (z) { offeneKarte = offeneKarte === z.dataset.karte ? null : z.dataset.karte; zeichnen(); return; }
+  const f = e.target.closest("[data-filter]");
+  if (f) { filter = f.dataset.filter; localStorage.setItem(SPEICHER.filter, filter); zeichnen(); return; }
+  const b = e.target.closest("[data-bezahlt],[data-offen]");
+  if (b) {
+    const k = b.dataset.bezahlt || b.dataset.offen;
+    const p = daten.posten.find((x) => schluessel(x) === k);
+    if (p) bezahltSetzen(p, !!b.dataset.bezahlt);
+  }
+});
+
+$("formular").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pw = $("passwort").value;
+  $("anmelden").disabled = true; $("anmeldefehler").textContent = "";
+  try {
+    await laden(pw);
+    sessionStorage.setItem(SPEICHER.pw, pw);
+    if ($("merken").checked) localStorage.setItem(SPEICHER.pw, pw);
+    zeigeApp();
+  } catch (err) {
+    $("anmeldefehler").textContent = err.message === "netz"
+      ? "Keine Verbindung. Bitte später nochmal versuchen."
+      : "Das Passwort stimmt nicht.";
+  } finally { $("anmelden").disabled = false; }
+});
+
+function aktuellesPasswort() { return sessionStorage.getItem(SPEICHER.pw) || localStorage.getItem(SPEICHER.pw); }
+function zeigeApp() { $("anmeldung").classList.add("versteckt"); $("app").classList.remove("versteckt"); }
+
+$("aktualisieren").addEventListener("click", async () => {
+  try { await laden(aktuellesPasswort()); meldung("Aktualisiert"); } catch { meldung("Keine Verbindung"); }
+});
+$("aufraeumen").addEventListener("click", async () => {
+  try {
+    if (await workflowStarten(null)) meldung("Aufräumen gestartet. In 1–2 Minuten auf ↻ tippen.");
+    else meldung("Läuft automatisch jeden Morgen.");
+  } catch (e) { meldung("Konnte nicht gestartet werden (" + e.message + ")"); }
+});
+$("abmelden").addEventListener("click", () => {
+  for (const k of Object.values(SPEICHER)) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
+  location.reload();
+});
+// Beim Zurückkehren in die App neu laden
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && daten && aktuellesPasswort())
+    laden(aktuellesPasswort(), { still: true }).catch(() => {});
+});
+
+(async () => {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  const pw = aktuellesPasswort();
+  if (pw) {
+    try { await laden(pw, { still: true }); zeigeApp(); }
+    catch (e) {
+      // Passwort nur vergessen, wenn es wirklich nicht passt (nicht bei Netzproblemen)
+      if (e && e.name === "OperationError") localStorage.removeItem(SPEICHER.pw);
+    }
+  }
+})();
+</script>
+</body>
+</html>
